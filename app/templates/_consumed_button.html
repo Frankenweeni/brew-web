@@ -1,0 +1,6 @@
+<form method="POST" action="{{ url_for("routes.batches_bp.set_consumed", batch_id=batch.id) }}" style="display:inline; margin:0;">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <input type="hidden" name="consumed" value="{{ "no" if batch.consumed_date else "yes" }}">
+  <button type="submit" {% if not batch.consumed_date and not (batch.end_date and batch.end_date.strftime("%Y-%m-%d") <= now_day) %}disabled style="opacity:.4"{% endif %}>{{ "↩️ Not consumed" if batch.consumed_date else "🍾 Consumed" }}</button>
+</form>

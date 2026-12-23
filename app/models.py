@@ -64,6 +64,7 @@ class Batch(db.Model):
     pectic_used = db.Column(db.Boolean)
     priming_sugar_amount = db.Column(db.Float, comment="Priming/carbonation sugar added before bottling, in grams")
     priming_sugar_type = db.Column(db.String(50))
+    consumed_date = db.Column(db.Date)
     notes = db.Column(db.Text)
     water_type = db.Column(db.String(50))
     alcohol_type = db.Column(db.String(20))

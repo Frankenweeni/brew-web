@@ -382,3 +382,19 @@ body.light-mode .bm-label, body.light-mode .bm-note, body.light-mode .bm-empty {
 .home-list { padding-left: 1.2em; }
 body.light-mode .home-meta, body.light-mode .home-facts dt { color: #555; }
 body.light-mode .home-card { border-color: #ccc; }
+
+/* Compact, expandable batch list */
+.batch-row { border: 1px solid #444; border-radius: 6px; margin-bottom: 6px; max-width: 900px; }
+.batch-row summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 10px; cursor: pointer; }
+.batch-row summary::before { content: "▸"; font-size: 1.2em; }
+.batch-row[open] summary::before { content: "▾"; }
+.batch-row summary::-webkit-details-marker { display: none; }
+.batch-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.batch-state { font-size: 0.85em; color: #aaa; white-space: nowrap; }
+.batch-row .home-facts, .batch-row .row-actions { margin: 0 10px 10px; }
+body.light-mode .batch-row { border-color: #ccc; }
+body.light-mode .batch-state { color: #555; }
+
+.consumed-group { margin-top: 1.5em; }
+.consumed-group ul { margin: 0 10px 10px; padding-left: 1em; }
+.consumed-group li { padding: 6px 0; overflow-wrap: anywhere; }

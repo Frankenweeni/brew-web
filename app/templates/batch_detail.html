@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Batch: {{ batch.name }}</h1>
+{% if current_user.role in ["admin", "editor"] %}
+  {% if batch.consumed_date %}<p>🍾 Consumed {{ batch.consumed_date.strftime("%Y-%m-%d") }}</p>{% endif %}
+  {% with back="batch" %}{% include "_consumed_button.html" %}{% endwith %}
+{% endif %}
 <p><strong>Start Date:</strong>
   {% if batch.start_date %}
     {{ batch.start_date.strftime('%Y-%m-%d') }}

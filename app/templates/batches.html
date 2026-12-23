@@ -20,63 +20,40 @@
 	{% endif %}
   </h2>
 
-  <table class="responsive-table" style="width: 100%; border-collapse: collapse; text-align: left; font-family: sans-serif; margin-top: 1em;">
-    <thead>
-	  <tr style="background-color: #333; color: #fff;">
-		<th style="padding: 12px; border: 1px solid #444;">Name</th>
-		<th style="padding: 12px; border: 1px solid #444;">Recipe</th>
-		<th style="padding: 12px; border: 1px solid #444;">Start Date</th>
-		<th style="padding: 12px; border: 1px solid #444;">End Date</th>
-		<th style="padding: 12px; border: 1px solid #444;">ABV %</th>
-		<th style="padding: 12px; border: 1px solid #444;">Yeast</th>
-		<th style="padding: 12px; border: 1px solid #444;">Status</th>
-		<th style="padding: 12px; border: 1px solid #444;"></th>
-	  </tr>
-	</thead>
-    <tbody>
-      {% for batch in group %}
-      <tr style="background-color: {% if loop.index0 % 2 == 0 %}#111{% else %}#1a1a1a{% endif %}; color: #eee;">
-        <td data-label="Name" style="padding: 10px; border: 1px solid #444;">{{ batch.name }}</td>
-        <td data-label="Recipe" style="padding: 10px; border: 1px solid #444;">
-          {{ batch.recipe.name if batch.recipe else "—" }}
-        </td>
-        <td data-label="Start Date" style="padding: 10px; border: 1px solid #444;">
-          {{ batch.start_date.strftime("%Y-%m-%d") if batch.start_date else "—" }}
-        </td>
-		<td data-label="End Date" style="padding: 10px; border: 1px solid #444;">
-		{{ batch.end_date.strftime("%Y-%m-%d") if batch.end_date else "—" }}
-
-        </td>
-        <td data-label="ABV %" style="padding: 10px; border: 1px solid #444;">
-		  {{ batch.abv | round(2) if batch.abv is not none else "—" }}
-		</td>
-        <td data-label="Yeast" style="padding: 10px; border: 1px solid #444;">
-		{% if batch.yeast %}
-			{{ batch.yeast.name }} ({{ batch.yeast.alcohol_type }})
-		{% else %}
-			—
-		{% endif %}
-		</td>
-        <td data-label="Status" style="padding: 10px; border: 1px solid #444;">
-		{% if batch.end_date and batch.end_date.date() <= today %}
-		<span style="background-color: #008000aa; padding: 4px 8px; border-radius: 6px;">✅ Completed</span>
-		{% else %}
-		<span style="background-color: #ffae00aa; padding: 4px 8px; border-radius: 6px;">🕒 In Progress</span>
-		{% endif %}
-        </td>
-        <td data-label="" style="padding: 10px; border: 1px solid #444;">
-          <div class="row-actions">
-            <a class="button-link" href="{{ url_for("routes.batches_bp.view_batch", batch_id=batch.id) }}">👁️ View</a>
-            {% if current_user.role in ['admin', 'editor'] %}
-            <a class="button-link" href="{{ url_for("routes.batches_bp.edit_batch", batch_id=batch.id) }}">✏️ Edit</a>
-            {% endif %}
-          </div>
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  {% for batch in group %}
+  <details class="batch-row">
+    <summary>
+      <span class="batch-name">{{ batch.name }}</span>
+      <span class="batch-state">{% if batch.end_date and batch.end_date.date() <= today %}✅ {{ batch.end_date.strftime("%Y-%m-%d") }}{% else %}🕒 In progress{% endif %}</span>
+    </summary>
+    <dl class="home-facts">
+      <dt>Recipe</dt><dd>{{ batch.recipe.name if batch.recipe else "—" }}</dd>
+      <dt>Start date</dt><dd>{{ batch.start_date.strftime("%Y-%m-%d") if batch.start_date else "—" }}</dd>
+      <dt>End date</dt><dd>{{ batch.end_date.strftime("%Y-%m-%d") if batch.end_date else "—" }}</dd>
+      <dt>ABV %</dt><dd>{{ batch.abv | round(2) if batch.abv is not none else "—" }}</dd>
+      <dt>Yeast</dt><dd>{% if batch.yeast %}{{ batch.yeast.name }} ({{ batch.yeast.alcohol_type }}){% else %}—{% endif %}</dd>
+    </dl>
+    <div class="row-actions">
+      <a class="button-link" href="{{ url_for("routes.batches_bp.view_batch", batch_id=batch.id) }}">👁️ View</a>
+      {% if current_user.role in ["admin", "editor"] %}
+      <a class="button-link" href="{{ url_for("routes.batches_bp.edit_batch", batch_id=batch.id) }}">✏️ Edit</a>
+      {% with back="list" %}{% include "_consumed_button.html" %}{% endwith %}
+      {% endif %}
+    </div>
+  </details>
+  {% endfor %}
 {% endfor %}
+
+{% if consumed_batches %}
+<details class="batch-row consumed-group">
+  <summary><span class="batch-name">🍾 Consumed ({{ consumed_batches | length }})</span></summary>
+  <ul>
+    {% for batch in consumed_batches %}
+    <li><a href="{{ url_for("routes.batches_bp.view_batch", batch_id=batch.id) }}">{{ batch.name }}</a> <span class="batch-state">{{ batch.consumed_date.strftime("%Y-%m-%d") }}</span></li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
 
 <p style="margin-top: 1.5em;">
   <a href="{{ url_for("routes.batches_bp.new_batch") }}">➕ Add New Batch</a>

@@ -182,7 +182,7 @@ def create_app():
             "default-src 'self'; "
             "base-uri 'self'; "
             "connect-src 'self'; "
-            "font-src 'self'; "
+            "font-src 'self' data:; "
             "form-action 'self'; "
             "frame-ancestors 'self'; "
             "img-src 'self' data:; "

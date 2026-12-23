@@ -10,12 +10,12 @@
 <div id="calendar"></div>
 
 <!-- Modal -->
-<div id="eventModal" style="display: none; position: fixed; top: 15%; left: 50%; transform: translateX(-50%); background: #222; color: #eee; padding: 20px; border-radius: 8px; z-index: 10; box-shadow: 0 0 20px #000;">
+<div id="eventModal" style="display: none; position: fixed; top: 5%; width: min(92vw, 420px); box-sizing: border-box; max-height: 90vh; overflow-y: auto; left: 50%; transform: translateX(-50%); background: #222; color: #eee; padding: 20px; border-radius: 8px; z-index: 10; box-shadow: 0 0 20px #000;">
   <h3 id="modalTitle">Add/Edit Event</h3>
   <form id="eventForm">
     <input type="hidden" name="event_id" id="event_id">
     <label>Title:<br>
-      <input type="text" name="title" id="event_title" required>
+      <textarea name="title" id="event_title" onkeydown="if(event.keyCode==13)event.preventDefault()" rows="3" required></textarea>
     </label><br><br>
     <label>Start Date:<br>
       <input type="date" name="start" id="event_start" required>
@@ -37,8 +37,15 @@
 document.addEventListener('DOMContentLoaded', function () {
   const calendarEl = document.getElementById('calendar');
 
+  const narrow = window.matchMedia("(max-width: 768px)").matches;
+
   const calendar = new FullCalendar.Calendar(calendarEl, {
-    initialView: 'dayGridMonth',
+    initialView: narrow ? "listMonth" : "dayGridMonth",
+    customButtons: { addEvent: { text: "+ Add event", click: function() { openModal(); } } },
+    headerToolbar: narrow
+      ? { left: "title", right: "prev,next today addEvent" }
+      : { left: "title", right: "today prev,next" },
+    
     events: '{{ url_for("routes.calendar_bp.calendar_events") }}',
     selectable: true,
     height: 'auto',
@@ -137,31 +144,42 @@ document.addEventListener('DOMContentLoaded', function () {
     padding: 15px;
     border-radius: 8px;
     box-shadow: 0 0 10px #888;
-  }
-
-  body:not(.dark) #calendar {
-    background: #ffffff;
-    color: #222;
-  }
-  body:not(.dark) .fc .fc-daygrid-day-number {
-    color: #222;
-  }
-
-  body.dark #calendar {
+    --fc-page-bg-color: #1e1e1e;
+    --fc-neutral-bg-color: #2e1f13;
+    --fc-border-color: #555;
+    --fc-list-event-hover-bg-color: #333;
     background: #1e1e1e;
     color: #f4f4f4;
   }
-  body.dark .fc .fc-daygrid-day-number {
-    color: #f4f4f4;
+
+  body.light-mode #calendar {
+    --fc-page-bg-color: #fff;
+    --fc-neutral-bg-color: #eee;
+    --fc-border-color: #ddd;
+    --fc-list-event-hover-bg-color: #f5f5f5;
+    background: #fff;
+    color: #222;
   }
+
+  /* The global mobile table rule (min-width 560px) must not apply here */
+  #calendar table { min-width: 0 !important; width: 100% !important; }
+  #calendar .fc-list-event-title { white-space: normal; overflow-wrap: anywhere; }
 
   .fc-event {
     background-color: #007bff;
     border: none;
     color: white;
   }
-  body.dark .fc-event {
-    background-color: #3399ff;
+  .fc .fc-list-event { background-color: transparent; color: inherit; }
+
+  @media (max-width: 768px) {
+    #calendar { padding: 8px; margin: 12px 0; }
+    #calendar .fc-toolbar-title { font-size: 1.3em; text-align: center; }
+    #calendar .fc-header-toolbar { flex-direction: column; align-items: stretch; gap: 10px; }
+    #calendar .fc-header-toolbar .fc-toolbar-chunk:last-child { display: flex; gap: 8px; }
+    #calendar .fc-header-toolbar .fc-toolbar-chunk:last-child > * { flex: 1; margin: 0; white-space: nowrap; }
+    #calendar .fc-header-toolbar .fc-button { padding: 10px 6px; font-size: 0.95em; }
+    #calendar .fc-header-toolbar .fc-button:focus:not(:focus-visible) { box-shadow: none; }
   }
 </style>
 {% endblock %}

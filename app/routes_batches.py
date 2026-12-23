@@ -24,7 +24,8 @@ def list_batches():
     today = datetime.now().date()
     batches = Batch.query.order_by(Batch.start_date.desc()).all()
     in_progress = [b for b in batches if is_in_progress(b, today)]
-    done = [b for b in batches if not is_in_progress(b, today)]
+    done = [b for b in batches if not is_in_progress(b, today) and not b.consumed_date]
+    consumed = [b for b in batches if not is_in_progress(b, today) and b.consumed_date]
     main_types = ['Mead', 'Wine', 'Beer', 'Hard Cider']
 
     return render_template(
@@ -35,6 +36,8 @@ def list_batches():
         beer_batches=[b for b in done if b.alcohol_type == 'Beer'],
         cider_batches=[b for b in done if b.alcohol_type == 'Hard Cider'],
         other_batches=[b for b in done if b.alcohol_type not in main_types],
+        consumed_batches=consumed,
+        now_day=today.isoformat(),
         today=today,
     )
 
@@ -52,12 +55,27 @@ def view_batch(batch_id):
     return render_template(
         'batch_detail.html',
         batch=batch,
+        now_day=datetime.now().date().isoformat(),
         timedelta=timedelta,
         batch_size_liters=batch_size_liters,
         fermentation_temp_c=fermentation_temp_c,
         unit_preference=get_unit_preference(),
         bm=brewmonk.card(batch),
     )
+
+@batches_bp.route("/<int:batch_id>/consumed", methods=["POST"])
+@login_required
+@role_required("admin", "editor")
+def set_consumed(batch_id):
+    batch = db.get_or_404(Batch, batch_id)
+    if request.form.get("consumed") != "yes":
+        batch.consumed_date = None
+    elif batch.end_date and batch.end_date.date() <= datetime.now().date():
+        batch.consumed_date = datetime.now().date()
+    db.session.commit()
+    if request.form.get("back") == "list":
+        return redirect(url_for("routes.batches_bp.list_batches"))
+    return redirect(url_for("routes.batches_bp.view_batch", batch_id=batch.id))
 
 @batches_bp.route('/<int:batch_id>/brewmonk', methods=['POST'])
 @login_required
