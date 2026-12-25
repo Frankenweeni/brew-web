@@ -35,6 +35,25 @@
   <label for="batch_size">Batch Size ({{ 'liters' if unit_preference == 'metric' else 'gallons' }}):</label><br/>
   <input type="number" id="batch_size" name="batch_size" step="0.1" value="{{ display_batch_size }}"><br/><br/>
 
+  {% set bm_locked = batch.end_date or not bm.configured %}
+  <label for="bm_linked">Hydrometer in this batch:</label><br/>
+  <select id="bm_linked" name="linked" {% if bm_locked %}disabled{% endif %}>
+    <option value="no" {% if not bm.linked %}selected{% endif %}>No</option>
+    <option value="yes" {% if bm.linked %}selected{% endif %}>Yes</option>
+  </select><br/>
+  <small>
+    {% if not bm.configured %}Add your myBrewMonk login under Settings → Brew Monk Hydrometer first.
+    {% elif batch.end_date %}This batch is finished, so the hydrometer can't be linked to it.
+    {% elif bm.elsewhere %}It is in {{ bm.elsewhere }}. Choosing Yes moves it here.
+    {% else %}New readings are fetched every 15 minutes.{% endif %}
+  </small><br/><br/>
+
+  <label for="bm_use_og">Use first reading as OG:</label><br/>
+  <select id="bm_use_og" name="use_og" {% if bm_locked %}disabled{% endif %}>
+    <option value="no" {% if not bm.use_og %}selected{% endif %}>No</option>
+    <option value="yes" {% if bm.use_og %}selected{% endif %}>Yes</option>
+  </select><br/><br/>
+
   <label for="initial_gravity">Original Gravity:</label><br/>
   <input type="text" id="initial_gravity" name="initial_gravity" value="{{ '%.3f' % batch.initial_gravity if batch.initial_gravity else '' }}"><br/><br/>
 

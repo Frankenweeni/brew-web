@@ -180,6 +180,50 @@ def _store_batch_readings(batch_id, new_readings):
     os.replace(tmp, _batch_file(batch_id))
 
 
+# --- First reading as OG -----------------------------------------------------
+# A marker file per batch: "pending" until a reading has been used, then "done",
+# so a later manual edit of the OG is not overwritten.
+
+
+def _og_file(batch_id):
+    return os.path.join(DATA_DIR, f"og_{batch_id}")
+
+
+def uses_first_as_og(batch_id):
+    return os.path.exists(_og_file(batch_id))
+
+
+def _write_og_marker(batch_id, state):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(_og_file(batch_id), "w", encoding="utf-8") as fh:
+        fh.write(state)
+
+
+def set_first_as_og(batch, wanted):
+    if not wanted:
+        if uses_first_as_og(batch.id):
+            os.remove(_og_file(batch.id))
+    elif not uses_first_as_og(batch.id):
+        _write_og_marker(batch.id, "pending")
+        apply_first_as_og(batch)
+
+
+def apply_first_as_og(batch):
+    """Set the batch OG from its first reading, once. The caller commits."""
+    try:
+        with open(_og_file(batch.id), encoding="utf-8") as fh:
+            pending = fh.read() == "pending"
+    except FileNotFoundError:
+        return
+    readings = load_batch_readings(batch.id)
+    if not pending or not readings:
+        return
+    batch.initial_gravity = round(readings[0]["sg"], 3)
+    if batch.final_gravity:
+        batch.abv = round((batch.initial_gravity - batch.final_gravity) * 131.25, 2)
+    _write_og_marker(batch.id, "done")
+
+
 # --- Sync -------------------------------------------------------------------
 
 def _describe(reading):
@@ -236,6 +280,7 @@ def sync():
                 since = settings.brewmonk_linked_at or datetime.min
                 usable = [r for r in readings if r["time"] >= since and is_floating(r)]
                 _store_batch_readings(batch.id, usable)
+                apply_first_as_og(batch)
                 if usable and usable[-1] is latest:
                     _save_measurement(batch.id, latest)
                     status += f" (logged to {batch.name})"
@@ -253,16 +298,31 @@ def sync():
     return status
 
 
+def seconds_to_next_sync(status, interval_seconds=900):
+    """Fetch a minute after the next expected report, not on a fixed timer."""
+    match = re.search(r" at (\d{4}-\d\d-\d\d \d\d:\d\d)", status or "")
+    if not match:
+        return interval_seconds
+    age = (datetime.now() - datetime.strptime(match.group(1), "%Y-%m-%d %H:%M")).total_seconds()
+    due = interval_seconds + 90 - age  # the time shown has no seconds, so allow extra
+    if due > 0:
+        return min(due, interval_seconds + 90)
+    # Late: look again soon, but give up on a silent hydrometer after 35 minutes
+    return 60 if age < 2100 else interval_seconds
+
+
 def sync_forever(interval_seconds=900):
     while True:
+        status = None
         try:
-            print(sync(), flush=True)
+            status = sync()
+            print(status, flush=True)
         except Exception:
             log.exception("Brew Monk sync failed")
             db.session.rollback()
         finally:
             db.session.remove()
-        time.sleep(interval_seconds)
+        time.sleep(seconds_to_next_sync(status, interval_seconds))
 
 
 # --- Batch page card ----------------------------------------------------------
@@ -307,9 +367,22 @@ def card(batch):
                    if m.notes != NOTE and m.gravity is not None and m.date is not None],
     }
 
+    # Time axis: from the start date and one month on, longer if the data goes further
+    if batch.start_date:
+        start = int(batch.start_date.timestamp() * 1000)
+        for key in ("readings", "manual"):
+            chart[key] = [p for p in chart[key] if p["x"] >= start]
+        ends = [batch.start_date + timedelta(days=30)]
+        if batch.end_date:
+            ends.append(batch.end_date + timedelta(days=1))
+        chart["min"] = start
+        chart["max"] = max([int(e.timestamp() * 1000) for e in ends]
+                           + [p["x"] for p in chart["readings"] + chart["manual"]])
+
     return {
         "configured": bool(settings.brewmonk_username and settings.brewmonk_password),
         "linked": linked,
+        "use_og": uses_first_as_og(batch.id),
         "linked_at": settings.brewmonk_linked_at if linked else None,
         "elsewhere": elsewhere,
         "stats": stats,

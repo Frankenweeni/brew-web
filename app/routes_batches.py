@@ -77,26 +77,6 @@ def set_consumed(batch_id):
         return redirect(url_for("routes.batches_bp.list_batches"))
     return redirect(url_for("routes.batches_bp.view_batch", batch_id=batch.id))
 
-@batches_bp.route('/<int:batch_id>/brewmonk', methods=['POST'])
-@login_required
-@role_required('admin', 'editor')
-def link_brewmonk(batch_id):
-    batch = db.get_or_404(Batch, batch_id)
-    settings = brewmonk.get_settings()
-    if request.form.get('linked') == 'yes':
-        if batch.end_date:
-            flash('This batch is finished, so the hydrometer can\'t be linked to it.', 'danger')
-        elif settings.brewmonk_batch_id != batch.id:
-            settings.brewmonk_batch_id = batch.id
-            settings.brewmonk_linked_at = datetime.now()
-            db.session.commit()
-            flash(f'Hydrometer linked to {batch.name}. ' + brewmonk.sync(), 'success')
-    elif settings.brewmonk_batch_id == batch.id:
-        brewmonk.unlink(settings)
-        db.session.commit()
-        flash('Hydrometer unlinked from this batch.', 'success')
-    return redirect(url_for('routes.batches_bp.view_batch', batch_id=batch.id))
-
 @batches_bp.route('/<int:batch_id>/edit', methods=['GET', 'POST'])
 @login_required
 @role_required('admin', 'editor')
@@ -177,8 +157,27 @@ def edit_batch(batch_id):
         batch.flavor_additions = request.form.get('flavor_additions') or None
         batch.notes = request.form.get('notes') or None
 
+        # Hydrometer settings. Disabled fields are not submitted, so leave things be then.
+        settings = brewmonk.get_settings()
+        newly_linked = False
+        if batch.end_date:
+            if settings.brewmonk_batch_id == batch.id:
+                brewmonk.unlink(settings)
+        elif 'linked' in request.form:
+            if request.form['linked'] == 'yes':
+                # After the OG field above, so the hydrometer value wins when asked for
+                brewmonk.set_first_as_og(batch, request.form.get('use_og') == 'yes')
+                if settings.brewmonk_batch_id != batch.id:
+                    settings.brewmonk_batch_id = batch.id
+                    settings.brewmonk_linked_at = datetime.now()
+                    newly_linked = True
+            elif settings.brewmonk_batch_id == batch.id:
+                brewmonk.unlink(settings)
+
         db.session.commit()
         flash("Batch updated successfully.", "success")
+        if newly_linked:
+            flash(f'Hydrometer linked to {batch.name}. ' + brewmonk.sync(), 'success')
         return redirect(url_for('routes.batches_bp.view_batch', batch_id=batch.id))
 
     display_batch_size = _convert_to_display(
@@ -193,6 +192,7 @@ def edit_batch(batch_id):
 
     return render_template(
         'edit_batch.html',
+        bm=brewmonk.card(batch),
         batch=batch,
         recipes=recipes,
         yeasts=yeasts,

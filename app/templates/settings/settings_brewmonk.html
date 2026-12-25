@@ -26,5 +26,24 @@
   <h3 style="margin-top: 2em;">Latest sync</h3>
   <p><strong>Time:</strong> {{ s.brewmonk_last_sync.strftime('%Y-%m-%d %H:%M') if s.brewmonk_last_sync else 'Never' }}</p>
   <p><strong>Result:</strong> {{ s.brewmonk_last_status or '—' }}</p>
+
+  {# The hydrometer reports every 15 minutes in report mode. The latest reading can be
+     up to 15 minutes old when fetched, so only give up after 35 minutes of silence. #}
+  {% set known = reading_age is not none and 0 <= reading_age < 2100 %}
+  <p><strong>Next report in:</strong>
+    <span id="bmNext" data-age="{{ reading_age if known else '' }}">
+      {%- if known %}{{ (900 - reading_age % 900 + 59) // 60 }} min{% else %}—{% endif -%}
+    </span></p>
+  <script>
+  (function () {
+    const el = document.getElementById('bmNext');
+    if (!el.dataset.age) return;
+    const age0 = Number(el.dataset.age), start = Date.now();
+    setInterval(function () {
+      const age = age0 + Math.floor((Date.now() - start) / 1000);
+      el.textContent = age < 2100 ? Math.ceil((900 - age % 900) / 60) + ' min' : '—';
+    }, 5000);
+  })();
+  </script>
 </div>
 {% endblock %}

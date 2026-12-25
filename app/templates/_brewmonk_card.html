@@ -2,7 +2,6 @@
 {% set bms = bm.stats %}
 {% set metric = unit_preference == 'metric' %}
 {% set can_edit = current_user.role in ['admin', 'editor'] %}
-{% set locked = batch.end_date or not bm.configured %}
 <section class="bm-card">
   <h2 class="bm-title">🍺 Brew Monk Hydrometer</h2>
 
@@ -14,21 +13,7 @@
   </p>
 
   {% if can_edit %}
-  <form method="POST" action="{{ url_for('routes.batches_bp.link_brewmonk', batch_id=batch.id) }}" class="bm-link">
-    <input name="csrf_token" type="hidden" value="{{ csrf_token() }}"/>
-    <label for="bm_linked">Hydrometer in this batch</label>
-    <select id="bm_linked" name="linked" {% if locked %}disabled{% endif %}>
-      <option value="no" {% if not bm.linked %}selected{% endif %}>No</option>
-      <option value="yes" {% if bm.linked %}selected{% endif %}>Yes</option>
-    </select>
-    <button type="submit" class="button-link" {% if locked %}disabled{% endif %}>Save</button>
-  </form>
-  <p class="bm-note">
-    {% if not bm.configured %}Add your myBrewMonk login under Settings → Brew Monk Hydrometer first.
-    {% elif batch.end_date %}This batch is finished, so the hydrometer can't be linked to it.
-    {% elif bm.elsewhere and not bm.linked %}Choosing Yes moves the hydrometer here from {{ bm.elsewhere }}.
-    {% else %}New readings show up within 15 minutes.{% endif %}
-  </p>
+  <p class="bm-note"><a href="{{ url_for('routes.batches_bp.edit_batch', batch_id=batch.id) }}">Hydrometer settings are under Edit Batch</a></p>
   {% endif %}
 
   <div class="bm-tiles">
@@ -72,11 +57,11 @@
     type: 'line',
     data: {datasets: [
       {label: 'Gravity', data: data.readings.map(r => ({x: r.x, y: r.sg})), yAxisID: 'sg',
-       borderColor: '#e5534b', backgroundColor: '#e5534b', pointRadius: 0, borderWidth: 2},
+       borderColor: '#e5534b', backgroundColor: '#e5534b', pointRadius: data.readings.length < 50 ? 2 : 0, borderWidth: 2},
       {label: metric ? 'Temperature (°C)' : 'Temperature (°F)', data: data.readings.map(r => ({x: r.x, y: toTemp(r.c)})),
-       yAxisID: 'temp', borderColor: '#4ea1ff', backgroundColor: '#4ea1ff', pointRadius: 0, borderWidth: 2},
-      {label: 'Manual gravity', type: 'scatter', data: data.manual.map(m => ({x: m.x, y: m.sg})), yAxisID: 'sg',
-       borderColor: '#f0b429', backgroundColor: '#f0b429', pointRadius: 5, pointStyle: 'rectRot'}
+       yAxisID: 'temp', borderColor: '#4ea1ff', backgroundColor: '#4ea1ff', pointRadius: data.readings.length < 50 ? 2 : 0, borderWidth: 2},
+      ...(data.manual.length ? [{label: 'Manual gravity', type: 'scatter', data: data.manual.map(m => ({x: m.x, y: m.sg})), yAxisID: 'sg',
+       borderColor: '#f0b429', backgroundColor: '#f0b429', pointRadius: 5, pointStyle: 'rectRot'}] : [])
     ]},
     options: {
       responsive: true, maintainAspectRatio: false, animation: false, parsing: true,
@@ -89,7 +74,7 @@
         }}
       },
       scales: {
-        x: {type: 'linear', ticks: {color: text, maxTicksLimit: 6, callback: v => fmtTime(v)}, grid: {color: grid}},
+        x: {type: 'linear', min: data.min, max: data.max, ticks: {color: text, maxTicksLimit: 6, callback: v => new Date(v).toLocaleDateString('en-GB', {day: '2-digit', month: 'short'})}, grid: {color: grid}},
         sg: {position: 'left', ticks: {color: '#e5534b', callback: v => Number(v).toFixed(3)}, grid: {color: grid}},
         temp: {position: 'right', ticks: {color: '#4ea1ff'}, grid: {drawOnChartArea: false}}
       }

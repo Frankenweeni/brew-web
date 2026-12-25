@@ -54,6 +54,8 @@ def settings_password():
 @login_required
 @role_required('admin')
 def settings_brewmonk():
+    import re
+    from datetime import datetime
     from app.brewmonk import get_settings, encrypt_password, sync
 
     s = get_settings()
@@ -72,4 +74,11 @@ def settings_brewmonk():
             flash('Brew Monk settings saved.', 'success')
         return redirect(url_for('routes.settings_bp.settings_brewmonk'))
 
-    return render_template('settings/settings_brewmonk.html', s=s)
+    # Age of the latest reading, for the "next report" countdown
+    match = re.search(r' at (\d{4}-\d\d-\d\d \d\d:\d\d)', s.brewmonk_last_status or '')
+    reading_age = None
+    if match:
+        read_at = datetime.strptime(match.group(1), '%Y-%m-%d %H:%M')
+        reading_age = int((datetime.now() - read_at).total_seconds())
+
+    return render_template('settings/settings_brewmonk.html', s=s, reading_age=reading_age)
